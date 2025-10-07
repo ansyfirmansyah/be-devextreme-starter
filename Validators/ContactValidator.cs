@@ -18,7 +18,9 @@ namespace be_devextreme_starter.Validators
             RuleFor(c => c.email)
                 .NotEmpty().WithMessage("Email is required.")
                 .EmailAddress().WithMessage("Invalid email format.")
-                .MaximumLength(100).WithMessage("Email cannot exceed 100 characters.");
+                .MaximumLength(100).WithMessage("Email cannot exceed 100 characters.")
+                .Must((dto, kode) => BeUniqueCode(kode, dto.contact_id))
+                .WithMessage("Email already used.");
 
             RuleFor(c => c.phone_number)
                 .MaximumLength(25).WithMessage("Phone number cannot exceed 25 characters.");
@@ -71,6 +73,12 @@ namespace be_devextreme_starter.Validators
 
             RuleFor(c => c.notes)
                 .MaximumLength(500).WithMessage("Notes cannot exceed 500 characters.");
+        }
+
+        private bool BeUniqueCode(string email, long? id)
+        {
+            bool result = !_db.Contact_Masters.Any(x => x.email == email && x.contact_id != id && x.stsrc == "A");
+            return result;
         }
     }
 }

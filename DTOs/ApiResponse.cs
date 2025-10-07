@@ -1,4 +1,6 @@
-﻿namespace be_devextreme_starter.DTOs
+﻿using DevExtreme.AspNet.Data.ResponseModel;
+
+namespace be_devextreme_starter.DTOs
 {
     public class ApiResponse<T>
     {
@@ -7,10 +9,26 @@
         public string Message { get; set; }
         public int StatusCode { get; set; }
         public string? traceId { get; set; }
+        public int? TotalCount { get; set; }
+        public int? GroupCount { get; set; }
+        public object? Summary { get; set; }
 
         public static ApiResponse<T> Ok(T data, string message = "Success")
         {
             return new ApiResponse<T> { Success = true, Data = data, Message = message, StatusCode = 200 };
+        }
+
+        public static ApiResponse<T> OkWithLoadResult(dynamic data, string message = "Success")
+        {
+            return new ApiResponse<T> { 
+                Success = true, 
+                Data = data.data,
+                TotalCount = data.totalCount,
+                GroupCount = data.groupCount,
+                Summary = data.summary,
+                Message = message,
+                StatusCode = 200 
+            };
         }
 
         public static ApiResponse<T> Created(T data, string message = "Resource created successfully")

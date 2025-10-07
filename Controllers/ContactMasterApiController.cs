@@ -9,13 +9,14 @@ using FluentValidation;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.EntityFrameworkCore;
+using Microsoft.EntityFrameworkCore.Metadata.Internal;
 using Newtonsoft.Json;
 
 namespace be_devextreme_starter.Controllers
 {
     [ApiController]
     [Route("api/contacts")]
-    [Authorize]
+    [AllowAnonymous]
     [IgnoreAntiforgeryToken]
     [Tags("Contacts")]
     public class ContactMasterApiController : ControllerBase
@@ -50,7 +51,7 @@ namespace be_devextreme_starter.Controllers
                 }).ToListAsync();
 
             // Return data dalam format yang bisa diproses DevExtreme
-            return DataSourceLoader.Load(query, loadOptions);
+            return Ok(ApiResponse<object>.OkWithLoadResult(DataSourceLoader.Load(query, loadOptions)));
         }
 
         [HttpGet("get/{id}")]
@@ -98,7 +99,7 @@ namespace be_devextreme_starter.Controllers
             var query = await _db.Country_Masters
                 .OrderBy(m => m.country_name)
                 .ToListAsync();
-            return DataSourceLoader.Load(query, loadOptions);
+            return Ok(ApiResponse<object>.OkWithLoadResult(DataSourceLoader.Load(query, loadOptions)));
         }
 
         /// <summary>
@@ -112,7 +113,7 @@ namespace be_devextreme_starter.Controllers
                 .Where(cm => cm.country_id == countryId)
                 .OrderBy(m => m.city_name)
                 .ToListAsync();
-            return DataSourceLoader.Load(query, loadOptions);
+            return Ok(ApiResponse<object>.OkWithLoadResult(DataSourceLoader.Load(query, loadOptions)));
         }
 
         /// <summary>
@@ -125,7 +126,7 @@ namespace be_devextreme_starter.Controllers
             var query = await _db.Lead_Source_Masters
                 .OrderBy(m => m.lead_source_name)
                 .ToListAsync();
-            return DataSourceLoader.Load(query, loadOptions);
+            return Ok(ApiResponse<object>.OkWithLoadResult(DataSourceLoader.Load(query, loadOptions)));
         }
 
         /// <summary>
@@ -138,7 +139,7 @@ namespace be_devextreme_starter.Controllers
             var query = await _db.Contact_Status_Masters
                 .OrderBy(m => m.contact_status_name)
                 .ToListAsync();
-            return DataSourceLoader.Load(query, loadOptions);
+            return Ok(ApiResponse<object>.OkWithLoadResult(DataSourceLoader.Load(query, loadOptions)));
         }
 
         /// <summary>
@@ -146,12 +147,10 @@ namespace be_devextreme_starter.Controllers
         /// </summary>
         [HttpPost("post")]
         [Authorize(Policy = "CanCreateContact")]
-        public async Task<IActionResult> Post([FromForm] string values)
+        public async Task<IActionResult> Post([FromBody] ContactDTO payload)
         {
-            // Deserialize data dari form ke DTO
-            var dto = JsonConvert.DeserializeObject<ContactDTO>(values);
             // Validasi data menggunakan FluentValidation
-            var validationResult = await _validator.ValidateAsync(dto);
+            var validationResult = await _validator.ValidateAsync(payload);
             if (!validationResult.IsValid)
             {
                 return BadRequest(ApiResponse<object>.BadRequest(validationResult.ToString(" ")));
@@ -159,56 +158,53 @@ namespace be_devextreme_starter.Controllers
 
             // Buat objek baru
             var newContact = new Contact_Master();
-            WSMapper.CopyFieldValues(dto, newContact, "full_name,email,phone_number,company,job_title,address,city_id,postal_code,date_added,last_contacted_date,lead_source_id,contact_status_id,estimated_value,is_subscribed,notes");
+            WSMapper.CopyFieldValues(payload, newContact, "full_name,email,phone_number,company,job_title,address,city_id,postal_code,date_added,last_contacted_date,lead_source_id,contact_status_id,estimated_value,is_subscribed,notes");
             // Set audit fields (created_by, date_created, dll)
             _auditService.SetStsrcFields(newContact);
             _db.Contact_Masters.Add(newContact);
 
             await _db.SaveChangesAsync();
-            return Ok(ApiResponse<ContactDTO>.Created(dto));
+            return Ok(ApiResponse<ContactDTO>.Created(payload));
         }
 
         /// <summary>
         /// Update an existing contact.
         /// </summary>
-        [HttpPut("put")]
+        [HttpPost("put")]
         [Authorize(Policy = "CanEditContact")]
-        public async Task<IActionResult> Put([FromForm] long key, [FromForm] string values)
+        public async Task<IActionResult> Put([FromBody] ContactDTO payload)
         {
             // Cari role lama berdasarkan key
-            var oldObj = await _db.Contact_Masters.FindAsync(key);
+            var oldObj = await _db.Contact_Masters.FindAsync(payload.contact_id);
             if (oldObj == null)
             {
                 return NotFound(ApiResponse<object>.NotFound());
             }
 
-            var dto = new ContactDTO();
-            JsonConvert.PopulateObject(values, dto);
-
             // Jalankan validasi secara manual
-            var validationResult = await _validator.ValidateAsync(dto);
+            var validationResult = await _validator.ValidateAsync(payload);
 
             if (!validationResult.IsValid)
             {
                 return BadRequest(ApiResponse<object>.BadRequest(validationResult.ToString(" ")));
             }
             // fungsi untuk copy data dari object edit ke object di database, sebutkan kolom-kolom yang ingin diubah
-            WSMapper.CopyFieldValues(dto, oldObj, "full_name,email,phone_number,company,job_title,address,city_id,postal_code,date_added,last_contacted_date,lead_source_id,contact_status_id,estimated_value,is_subscribed,notes");
+            WSMapper.CopyFieldValues(payload, oldObj, "full_name,email,phone_number,company,job_title,address,city_id,postal_code,date_added,last_contacted_date,lead_source_id,contact_status_id,estimated_value,is_subscribed,notes");
             _auditService.SetStsrcFields(oldObj); // fungsi untuk mengisi stsrc, date_created, created_by, date_modified dan modified_by
 
             _db.SaveChanges(); // simpan perubahan ke database
-            return Ok(ApiResponse<ContactDTO>.Ok(dto));
+            return Ok(ApiResponse<ContactDTO>.Ok(payload));
         }
 
         /// <summary>
         /// Delete a contact (soft delete).
         /// </summary>
-        [HttpDelete("delete")]
+        [HttpPost("delete")]
         [Authorize(Policy = "CanDeleteContact")]
-        public async Task<IActionResult> Delete([FromForm] long key)
+        public async Task<IActionResult> Delete([FromBody] ContactDeleteDTO payload)
         {
             // Cari role berdasarkan key
-            var obj = await _db.Contact_Masters.FindAsync(key);
+            var obj = await _db.Contact_Masters.FindAsync(payload.contact_id);
             if (obj == null)
             {
                 return NotFound(ApiResponse<object>.NotFound());

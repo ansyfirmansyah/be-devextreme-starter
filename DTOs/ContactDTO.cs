@@ -2,6 +2,7 @@
 {
     public class ContactDTO
     {
+        public long? contact_id { get; set; }
         public string full_name { get; set; }
         public string email { get; set; }
         public string? phone_number { get; set; }
@@ -17,5 +18,11 @@
         public decimal? estimated_value { get; set; }
         public bool is_subscribed { get; set; }
         public string? notes { get; set; }
+    }
+
+    public class ContactDeleteDTO
+    {
+        public long contact_id { get; set; }
+        public string? reason { get; set; }
     }
 }
